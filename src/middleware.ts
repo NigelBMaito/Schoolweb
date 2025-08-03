@@ -2,32 +2,56 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { routeAccessMap } from "./lib/settings";
 import { NextResponse } from "next/server";
 
-const matchers = Object.keys(routeAccessMap).map((route) => ({
+// Create matchers for all protected routes
+const protectedRoutes = Object.entries(routeAccessMap).map(([route, roles]) => ({
   matcher: createRouteMatcher([route]),
-  allowedRoles: routeAccessMap[route],
+  allowedRoles: roles
 }));
 
-console.log(matchers);
+// Public routes that should bypass auth
+const publicRoutes = [
+  '/',
+  '/sign-in(.*)',
+  '/sign-up(.*)',
+  '/api(.*)'
+];
 
 export default clerkMiddleware((auth, req) => {
-  // if (isProtectedRoute(req)) auth().protect()
+  // Bypass middleware for public routes
+  if (publicRoutes.some(route => req.nextUrl.pathname.startsWith(route))) {
+    return NextResponse.next();
+  }
 
   const { sessionClaims } = auth();
+  
+  // Type-safe way to get the role from Clerk session claims
+  const role = sessionClaims?.publicMetadata?.role as string | undefined;
 
-  const role = (sessionClaims?.metadata as { role?: string })?.role;
+  // If no session exists, redirect to sign-in
+  if (!role) {
+    const signInUrl = new URL('/sign-in', req.url);
+    signInUrl.searchParams.set('redirect_url', req.nextUrl.pathname);
+    return NextResponse.redirect(signInUrl);
+  }
 
-  for (const { matcher, allowedRoles } of matchers) {
-    if (matcher(req) && !allowedRoles.includes(role!)) {
-      return NextResponse.redirect(new URL(`/${role}`, req.url));
+  // Check route access
+  for (const { matcher, allowedRoles } of protectedRoutes) {
+    if (matcher(req)) {
+      if (!allowedRoles.includes(role)) {
+        // Redirect to default route for user's role or unauthorized page
+        const defaultRoute = `/${role}`;
+        return NextResponse.redirect(new URL(defaultRoute, req.url));
+      }
+      break;
     }
   }
+
+  return NextResponse.next();
 });
 
 export const config = {
   matcher: [
-    // Skip Next.js internals and all static files, unless found in search params
-    "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
-    // Always run for API routes
-    "/(api|trpc)(.*)",
+    "/((?!_next/static|_next/image|favicon.ico).*)",
+    "/(api|trpc)(.*)"
   ],
 };

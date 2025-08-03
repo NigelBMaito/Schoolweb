@@ -17,7 +17,7 @@ async function main() {
   });
 
   // GRADE
-  for (let i = 1; i <= 6; i++) {
+  for (let i = 1; i <= 9; i++) {
     await prisma.grade.create({
       data: {
         level: i,
@@ -26,7 +26,7 @@ async function main() {
   }
 
   // CLASS
-  for (let i = 1; i <= 6; i++) {
+  for (let i = 1; i <= 9; i++) {
     await prisma.class.create({
       data: {
         name: `${i}A`, 
@@ -48,6 +48,11 @@ async function main() {
     { name: "Biology" },
     { name: "Computer Science" },
     { name: "Art" },
+    { name: "Indigenous Languages" },
+    { name: "Science and Technology" },
+    { name: "Agriculture" },
+    { name: "Social Sciences" },
+    { name: "Physical Education and Arts" },
   ];
 
   for (const subject of subjectData) {
